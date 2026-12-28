@@ -1,0 +1,18 @@
+# 版本目录：以下为骨架暂定值，未编译验证，首次构建时实测锁定后再改口径。
+# 新增依赖先查许可证与体积，并写入 THIRD-PARTY 清单；不引入闭源 SDK。
+[versions]
+agp = "8.7.3"
+kotlin = "2.0.21"
+compileSdk = "35"
+targetSdk = "35"
+minSdk = "26"
+
+[libraries]
+# 首版骨架零第三方运行时依赖：壳先用框架 Activity 占位，
+# Compose 等 UI 依赖在两页 UI 真实现时再经选型引入。
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
