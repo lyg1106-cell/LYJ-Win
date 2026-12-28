@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主题骨架：语义色/深浅模式/毛玻璃材质按 app-shell/ui 规范真实现时补齐。 -->
+<resources>
+    <style name="Theme.QijingWin" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
