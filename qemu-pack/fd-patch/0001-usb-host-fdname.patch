@@ -1,0 +1,244 @@
+From: QijingWin QEMU patch group (draft, not compiled, not device-tested)
+Subject: [PATCH DRAFT] hw/usb: usb-host fdname property for fd passthrough
+Base: QEMU v11.2.0 (88504569ca0b866453260fbc01f7990bbbf40b47)
+Verified: git apply --check against a clean v11.2.0 tree (2026-12-28).
+Not compiled, not applied to any build tree, not device-tested.
+
+上游 v11.2.0 已有 hostfd 通道：hostdevice 属性 qemu_open 路径后
+usb_host_open(s, NULL, fd) -> libusb_wrap_sys_device(ctx, hostfd)。
+本补丁只做 fdname->hostfd 桥，不再写第二套 wrap/open_fd：
+  device_add driver=usb-host,id=usb0,bus=xhci0.0,port=1,fdname=usbprobe0
+
+要点：
+- fdname 与 hostdevice/hostbus/hostaddr/hostport/vendorid/productid 互斥。
+- 首个 usb-host 为 fdname/hostdevice 时，全局 ctx 以
+  NO_DEVICE_DISCOVERY 初始化（>=1.0.27 用 libusb_init_context，
+  旧版走已弃用的 set_option(NULL,...) 前置路径）；代价是同进程
+  autoscan 型 usb-host 枚举失效，混合模式不支持（见 README）。
+- v11.2.0 无 needs_autoscan：所有设备都进 hostdevs，auto_check
+  对 match 全零的直通设备会误匹配、seen==0 会误关。补丁在
+  auto_check 两处跳过 fdname/hostdevice 设备，no-discovery 时
+  不扫设备列表。
+- fd 所有权：monitor_fd_param 消费命名 fd（closefd 同名此后
+  必然失败，属预期）；libusb_close 不关 wrap 的 fd，须在
+  libusb_close 后由 QEMU close(hostfd)（上游 close 已如此，
+  本补丁补齐 open 失败与 exit notifier 的泄漏路径）。
+- fdname 模式 close/fail/exit 跳过 reset+attach kernel（reset
+  会让目标机重枚举；是否需要由真机验证定，见 TODO）。
+
+---
+ hw/usb/host-libusb.c | 91 +++++++++++++++++++++++++++++++++++++++++++++-------
+ 1 file changed, 79 insertions(+), 12 deletions(-)
+
+diff --git a/hw/usb/host-libusb.c b/hw/usb/host-libusb.c
+index 845510d..29bad26 100644
+--- a/hw/usb/host-libusb.c
++++ b/hw/usb/host-libusb.c
+@@ -90,6 +90,7 @@ struct USBHostDevice {
+     /* properties */
+     struct USBAutoFilter             match;
+     char                             *hostdevice;
++    char                             *fdname;
+     int32_t                          bootindex;
+     uint32_t                         iso_urb_count;
+     uint32_t                         iso_urb_frames;
+@@ -237,6 +238,7 @@ static const char *err_names[] = {
+ };
+ 
+ static libusb_context *ctx;
++static bool ctx_no_discovery;
+ static uint32_t loglevel;
+ 
+ #ifndef CONFIG_WIN32
+@@ -285,7 +287,7 @@ static void usb_host_timer(void *opaque)
+ 
+ #endif /* !CONFIG_WIN32 */
+ 
+-static int usb_host_init(void)
++static int usb_host_init(bool no_discovery)
+ {
+ #ifndef CONFIG_WIN32
+     const struct libusb_pollfd **poll;
+@@ -295,7 +297,23 @@ static int usb_host_init(void)
+     if (ctx) {
+         return 0;
+     }
++#if LIBUSB_API_VERSION >= 0x01000109
++    if (no_discovery) {
++        struct libusb_init_option opt = {
++            .option = LIBUSB_OPTION_NO_DEVICE_DISCOVERY,
++        };
++        rc = libusb_init_context(&ctx, &opt, 1);
++    } else {
++        rc = libusb_init(&ctx);
++    }
++#else
++    if (no_discovery) {
++        /* Deprecated pre-1.0.27 path: set before first init. */
++        libusb_set_option(NULL, LIBUSB_OPTION_NO_DEVICE_DISCOVERY, NULL);
++    }
+     rc = libusb_init(&ctx);
++#endif
++    ctx_no_discovery = no_discovery;
+     if (rc != 0) {
+         return -1;
+     }
+@@ -975,9 +993,15 @@ static int usb_host_open(USBHostDevice *s, libusb_device *dev, int hostfd)
+     Error *local_err = NULL;
+ 
+     if (s->bh_postld_pending) {
++        if (!dev && hostfd >= 0) {
++            close(hostfd);
++        }
+         return -1;
+     }
+     if (s->dh != NULL) {
++        if (!dev && hostfd >= 0) {
++            close(hostfd);
++        }
+         goto fail;
+     }
+ 
+@@ -1081,12 +1105,21 @@ fail:
+     trace_usb_host_open_failure(bus_num, addr);
+     if (s->dh != NULL) {
+         usb_host_release_interfaces(s);
+-        libusb_reset_device(s->dh);
+-        usb_host_attach_kernel(s);
++        if (!s->fdname) {
++            libusb_reset_device(s->dh);
++            usb_host_attach_kernel(s);
++        }
+         libusb_close(s->dh);
+         s->dh = NULL;
+         s->dev = NULL;
+     }
++    if (!dev && hostfd >= 0) {
++        /* libusb_close() does not close a wrapped sys device fd. */
++        close(hostfd);
++        if (s->hostfd == hostfd) {
++            s->hostfd = -1;
++        }
++    }
+     return -1;
+ }
+ 
+@@ -1138,8 +1171,10 @@ static int usb_host_close(USBHostDevice *s)
+     }
+ 
+     usb_host_release_interfaces(s);
+-    libusb_reset_device(s->dh);
+-    usb_host_attach_kernel(s);
++    if (!s->fdname) {
++        libusb_reset_device(s->dh);
++        usb_host_attach_kernel(s);
++    }
+     libusb_close(s->dh);
+     s->dh = NULL;
+     s->dev = NULL;
+@@ -1175,9 +1210,16 @@ static void usb_host_exit_notifier(struct Notifier *n, void *data)
+     if (s->dh) {
+         usb_host_abort_xfers(s);
+         usb_host_release_interfaces(s);
+-        libusb_reset_device(s->dh);
+-        usb_host_attach_kernel(s);
++        if (!s->fdname) {
++            libusb_reset_device(s->dh);
++            usb_host_attach_kernel(s);
++        }
+         libusb_close(s->dh);
++        s->dh = NULL;
++    }
++    if (s->hostfd != -1) {
++        close(s->hostfd);
++        s->hostfd = -1;
+     }
+ }
+ 
+@@ -1205,7 +1247,14 @@ static void usb_host_realize(USBDevice *udev, Error **errp)
+     libusb_device *ldev;
+     int rc;
+ 
+-    if (usb_host_init() != 0) {
++    if (s->fdname && (s->hostdevice || s->match.addr ||
++                      s->match.bus_num || s->match.vendor_id ||
++                      s->match.product_id || s->match.port)) {
++        error_setg(errp, "fdname is mutually exclusive with hostdevice/"
++                         "hostbus/hostaddr/hostport/vendorid/productid");
++        return;
++    }
++    if (usb_host_init(s->fdname || s->hostdevice) != 0) {
+         error_setg(errp, "failed to init libusb");
+         return;
+     }
+@@ -1230,7 +1279,18 @@ static void usb_host_realize(USBDevice *udev, Error **errp)
+     s->hostfd = -1;
+ 
+ #if LIBUSB_API_VERSION >= 0x01000107 && !defined(CONFIG_WIN32)
+-    if (s->hostdevice) {
++    if (s->fdname) {
++        int fd = monitor_fd_param(monitor_cur(), s->fdname, errp);
++        if (fd < 0) {
++            return;
++        }
++        rc = usb_host_open(s, NULL, fd);
++        if (rc < 0) {
++            error_setg(errp, "failed to open host usb device via fdname %s",
++                       s->fdname);
++            return;
++        }
++    } else if (s->hostdevice) {
+         int fd;
+         fd = qemu_open(s->hostdevice, O_RDWR, errp);
+         if (fd < 0) {
+@@ -1806,6 +1866,7 @@ static const Property usb_host_dev_properties[] = {
+     DEFINE_PROP_UINT32("productid", USBHostDevice, match.product_id, 0),
+ #if LIBUSB_API_VERSION >= 0x01000107
+     DEFINE_PROP_STRING("hostdevice", USBHostDevice, hostdevice),
++    DEFINE_PROP_STRING("fdname", USBHostDevice, fdname),
+ #endif
+     DEFINE_PROP_UINT32("isobufs",  USBHostDevice, iso_urb_count,    4),
+     DEFINE_PROP_UINT32("isobsize", USBHostDevice, iso_urb_frames,   32),
+@@ -1882,11 +1943,11 @@ static void usb_host_auto_check(void *unused)
+     struct libusb_device_descriptor ddesc;
+     int i, n;
+ 
+-    if (usb_host_init() != 0) {
++    if (usb_host_init(false) != 0) {
+         return;
+     }
+ 
+-    if (runstate_is_running()) {
++    if (runstate_is_running() && !ctx_no_discovery) {
+         n = libusb_get_device_list(ctx, &devs);
+         for (i = 0; i < n; i++) {
+             if (libusb_get_device_descriptor(devs[i], &ddesc) != 0) {
+@@ -1896,6 +1957,9 @@ static void usb_host_auto_check(void *unused)
+                 continue;
+             }
+             QTAILQ_FOREACH(s, &hostdevs, next) {
++                if (s->fdname || s->hostdevice) {
++                    continue;
++                }
+                 f = &s->match;
+                 if (f->bus_num > 0 &&
+                     f->bus_num != libusb_get_bus_number(devs[i])) {
+@@ -1940,6 +2004,9 @@ static void usb_host_auto_check(void *unused)
+         libusb_free_device_list(devs, 1);
+ 
+         QTAILQ_FOREACH(s, &hostdevs, next) {
++            if (s->fdname || s->hostdevice) {
++                continue;
++            }
+             if (s->seen == 0) {
+                 if (s->dh) {
+                     usb_host_close(s);
+@@ -1971,7 +2038,7 @@ void hmp_info_usbhost(MonitorHMP *hmp, const QDict *qdict)
+     char port[16];
+     int i, n;
+ 
+-    if (usb_host_init() != 0) {
++    if (usb_host_init(false) != 0) {
+         return;
+     }
+ 

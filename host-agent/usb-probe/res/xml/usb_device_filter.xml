@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  device_filter 的 vendor-id/product-id 必须是十进制。
+  覆盖：高通 9008/900E、MTK BROM/Preloader/DA、各品牌 adb/fastboot 接口类。
+  adb 接口 FF/42/01、fastboot 接口 FF/42/03 用 class/subclass/protocol 匹配，
+  不必逐个品牌登记 VID。
+-->
+<resources>
+    <!-- 高通 EDL 05C6:9008 / 900E -->
+    <usb-device vendor-id="1478" product-id="36872" />
+    <usb-device vendor-id="1478" product-id="36878" />
+    <!-- MTK 0E8D:0003 BROM / 2000 Preloader / 2001 DA -->
+    <usb-device vendor-id="3725" product-id="3" />
+    <usb-device vendor-id="3725" product-id="8192" />
+    <usb-device vendor-id="3725" product-id="8193" />
+    <!-- adb 接口（class=255 subclass=66 protocol=1） -->
+    <usb-device class="255" subclass="66" protocol="1" />
+    <!-- fastboot 接口（class=255 subclass=66 protocol=3） -->
+    <usb-device class="255" subclass="66" protocol="3" />
+</resources>

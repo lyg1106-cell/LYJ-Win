@@ -1,0 +1,85 @@
+; android_winusb_arm64.inf — ARM64 INF-only WinUSB 驱动草案 (2026-12-28)
+; 依据: 微软 WinUSB 安装文档通用模板 (NTarm64 段 + Include=winusb.inf)
+; 实测缺口: Google 官方 usb_driver_r13 的 android_winusb.inf 只有 NTx86/NTamd64,
+;           无 NTarm64 段 -> ARM64 Windows 装不上 adb/fastboot 驱动。本文件补此段。
+; 适用: 真 Windows 11 ARM64 (完整模式虚拟机/骁龙本)。PocketNT/Wine 里无 PnP, 装 INF 无效,
+;       那边走虚拟 COM/WinUSB 垫片 (见 vcom_bridge_design.md)。
+; 签名: 开发期测试签名+testsigning; 正式分发走 Partner Center attestation (EV证书)。
+;       免签替代: SetupAPI 绑系统 winusb.inf + 写 DeviceInterfaceGUID (自研清单 1.1, 首选)。
+; 状态: 草案, 未在 ARM64 Windows 真机验证。VID/PID 需按目标机型补全 (见文末清单)。
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = USBDevice
+ClassGuid   = {88BAE032-5A81-49F0-BC3D-A4FF138216D6}
+Provider    = %ProviderName%
+DriverVer   = 12/28/2026,1.0.0.0
+CatalogFile.NTarm64 = androidwinusb_arm64.cat
+CatalogFile.NTamd64 = androidwinusb_amd64.cat
+
+[Manufacturer]
+%ProviderName% = AndroidDevices, NTarm64, NTamd64
+
+; ---- ARM64 段 (Google 官方 INF 缺的就是这一段) ----
+[AndroidDevices.NTarm64]
+; Google 通用 adb/fastboot (VID_18D1)
+%SingleAdbInterface%        = USB_Install, USB\VID_18D1&PID_4EE7
+%CompositeAdbInterface%     = USB_Install, USB\VID_18D1&PID_4EE2&MI_01
+%SingleBootLoaderInterface% = USB_Install, USB\VID_18D1&PID_4EE0
+%CompositeAdbInterface%     = USB_Install, USB\VID_18D1&PID_4EE4&MI_02
+%SingleAdbInterface%        = USB_Install, USB\VID_18D1&PID_D001
+; 一加/OPPO/realme (VID_22D9) — PID 随模式变化, 真机枚举后补全
+%CompositeAdbInterface%     = USB_Install, USB\VID_22D9&PID_2764&MI_01
+%SingleBootLoaderInterface% = USB_Install, USB\VID_22D9&PID_2765
+; 小米 (VID_2717)
+%CompositeAdbInterface%     = USB_Install, USB\VID_2717&PID_FF48&MI_01
+%SingleBootLoaderInterface% = USB_Install, USB\VID_2717&PID_FF40
+; 高通通用 (VID_05C6) adb/fastboot 接口 (非 9008, 9008 走宿主代理不绑 WinUSB)
+%CompositeAdbInterface%     = USB_Install, USB\VID_05C6&PID_901D&MI_01
+%SingleBootLoaderInterface% = USB_Install, USB\VID_05C6&PID_900E
+
+[AndroidDevices.NTamd64]
+%SingleAdbInterface%        = USB_Install, USB\VID_18D1&PID_4EE7
+%CompositeAdbInterface%     = USB_Install, USB\VID_18D1&PID_4EE2&MI_01
+%SingleBootLoaderInterface% = USB_Install, USB\VID_18D1&PID_4EE0
+
+[USB_Install]
+Include = winusb.inf
+Needs   = WINUSB.NT
+
+[USB_Install.Services]
+AddService = WinUSB, 0x00000002, WinUSB_ServiceInstall
+
+[WinUSB_ServiceInstall]
+DisplayName   = %WinUSB_SvcDesc%
+ServiceType   = 1
+StartType     = 3
+ErrorControl  = 1
+ServiceBinary = %12%\WinUSB.sys
+
+[USB_Install.Wdf]
+KmdfService = WINUSB, WinUSB_Install
+
+[WinUSB_Install]
+KmdfLibraryVersion = 1.11
+
+[USB_Install.HW]
+AddReg = Dev_AddReg
+
+[Dev_AddReg]
+; adb/fastboot 工具靠此 GUID 枚举设备 (与 Google 官方 INF 一致)
+HKR,,DeviceInterfaceGUIDs,0x10000,"{F72FE0D4-CBCB-407D-8814-9ED673D0DD6B}"
+
+[Strings]
+ProviderName            = "QijingWin Project"
+SingleAdbInterface      = "Android ADB Interface (ARM64 WinUSB)"
+CompositeAdbInterface   = "Android Composite ADB Interface (ARM64 WinUSB)"
+SingleBootLoaderInterface = "Android Bootloader Interface (ARM64 WinUSB)"
+WinUSB_SvcDesc          = "WinUSB Driver"
+
+; ==== 待真机补全清单 ====
+; 1. 一加15 adb/fastboot/fastbootd 三模式 VID/PID/MI (OTG 枚举或设备管理器硬件ID)
+; 2. 各品牌 PID 矩阵 (三星 VID_04E8 下载模式走 Odin 协议, 不在此 INF 范围)
+; 3. inf2cat /os:10_ARM64 生成 .cat, 测试签名后 ARM64 Win11 验证 adb/fastboot devices
+; 4. 9008 (VID_05C6&PID_9008) 故意不绑: QFIL 期望 QDLoader COM 口, 绑 WinUSB 反而挡路,
+;    走安卓宿主代理 + 虚拟 COM (自研清单 2.2/3.1)
