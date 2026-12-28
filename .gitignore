@@ -1,0 +1,44 @@
+# 构建产物
+*.apk
+*.aab
+*.idsig
+build/
+out/
+.gradle/
+.cxx/
+local.properties
+
+# 签名与凭据（绝不入库）
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+.env
+.env.*
+credentials*
+*secret*
+
+# 镜像与大文件（不打包分发）
+*.iso
+*.img
+*.qcow2
+*.vhd
+*.vhdx
+*.wim
+*.esd
+
+# 工具与样本
+tools/
+samples/
+*.exe
+*.msi
+*.dll
+*.sys
+
+# 系统与编辑器
+.DS_Store
+.idea/
+.vscode/
+*.log
+__pycache__/

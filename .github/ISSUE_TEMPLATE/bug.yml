@@ -1,0 +1,28 @@
+name: Bug 报告
+description: 报告可复现的问题
+labels: [bug]
+body:
+  - type: input
+    id: device
+    attributes: {label: 宿主机型与安卓版本, placeholder: "如 一加 15 / ColorOS 16 / Android 17"}
+    validations: {required: true}
+  - type: dropdown
+    id: engine
+    attributes:
+      label: 引擎档位
+      options: [免Root QEMU（x64实验档）, Root 硬件虚拟化 ARM64, 用户态兼容层, 不确定]
+    validations: {required: true}
+  - type: input
+    id: windows
+    attributes: {label: Windows 版本, placeholder: "如 Windows 10 x64 22H2 / Windows 11 ARM64"}
+  - type: textarea
+    id: steps
+    attributes: {label: 复现步骤}
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes: {label: 预期与实际}
+    validations: {required: true}
+  - type: textarea
+    id: logs
+    attributes: {label: 日志（脱敏后）, description: 不要贴密钥、密码、完整设备标识}

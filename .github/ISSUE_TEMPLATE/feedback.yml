@@ -1,0 +1,100 @@
+name: 问题反馈（诊断包）
+description: App 内一键反馈或手动填写；字段与诊断包 manifest.json 对齐，见 docs/FEEDBACK.md
+title: "[ENG-000] "
+labels: ["feedback", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        优先用 App 内「反馈问题」自动生成本页内容与诊断包 zip（预览确认后才发送，
+        不含账号、密码、IMEI 与文件内容）。手动填写时请尽量补齐环境字段，
+        并把诊断包 zip 拖到本 Issue 作为附件。
+  - type: input
+    id: error_code
+    attributes:
+      label: 错误码 error_code
+      description: 报错弹窗或诊断包里的码，如 CMP-001；不确定填 ENG-000
+      placeholder: "CMP-001"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 现象描述
+      description: 一句话说清出了什么问题
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开……
+        2. 点……
+        3. 出现……
+  - type: input
+    id: expected
+    attributes:
+      label: 期望结果
+  - type: input
+    id: actual
+    attributes:
+      label: 实际结果
+  - type: input
+    id: bundle_id
+    attributes:
+      label: bundle_id（诊断包编号，没有可空）
+      placeholder: "a1b2c3d4"
+  - type: input
+    id: app_version
+    attributes:
+      label: app_version
+      placeholder: "0.1.1 (2)"
+    validations:
+      required: true
+  - type: input
+    id: device_model
+    attributes:
+      label: device_model（机型，不要填序列号/IMEI）
+      placeholder: "PLK110"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: android_version
+      placeholder: "17 (API 37)"
+  - type: dropdown
+    id: engine
+    attributes:
+      label: engine（当时用的引擎）
+      options:
+        - native_arm64_vm
+        - qemu_x86
+        - wine_aux
+        - none
+    validations:
+      required: true
+  - type: input
+    id: windows_version
+    attributes:
+      label: windows_version
+      placeholder: "Win10 22H2 x64 / none"
+  - type: input
+    id: usb_devices
+    attributes:
+      label: usb_devices（只填 VID:PID 与模式名，不要填序列号）
+      placeholder: "05C6:9008 edl"
+  - type: textarea
+    id: log_tail
+    attributes:
+      label: 日志尾部（已脱敏，全量请附诊断包 zip）
+      render: text
+  - type: checkboxes
+    id: privacy_confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已检查以上内容，不含账号、密码、验证码、IMEI/序列号与文件内容
+          required: true
+        - label: 诊断包 zip 已作为附件上传（没有诊断包可不勾，维护者可能请你补）

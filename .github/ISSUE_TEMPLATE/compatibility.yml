@@ -1,0 +1,37 @@
+name: 兼容性报告
+description: 提交机型/工具/常用软件的真机实测结果（徽章依据）
+labels: [compatibility]
+body:
+  - type: input
+    id: device
+    attributes: {label: 宿主机型 / 芯片 / 内存存储}
+    validations: {required: true}
+  - type: dropdown
+    id: engine
+    attributes:
+      label: 引擎档位
+      options: [免Root QEMU（x64实验档）, Root 硬件虚拟化 ARM64, 用户态兼容层]
+    validations: {required: true}
+  - type: input
+    id: windows
+    attributes: {label: Windows 版本与架构}
+    validations: {required: true}
+  - type: input
+    id: target
+    attributes: {label: 被测对象与版本, placeholder: "如 电脑版微信 x.y / MiFlash 版本 / adb 形态"}
+    validations: {required: true}
+  - type: textarea
+    id: actions
+    attributes:
+      label: 核心动作与结果
+      description: 只打开主界面不算通过；写清完成的核心动作、耗时、失败定位
+    validations: {required: true}
+  - type: dropdown
+    id: verdict
+    attributes:
+      label: 结论
+      options: [已测可用, 部分可用, 不支持, 未测试]
+    validations: {required: true}
+  - type: textarea
+    id: evidence
+    attributes: {label: 证据, description: 日志/截图/录屏链接，脱敏}
