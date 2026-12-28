@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-season="winter" data-mode="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>栖境Win · UI 原型（Apple HIG）</title>
+<style>
+  /* ===== 语义 Token（与 docs/UI-DESIGN.md 一一对应） ===== */
+  :root{
+    --bg:#fff; --bg-grouped:#F2F2F7; --bg-card:#fff; --bg-tertiary:#F2F2F7;
+    --label:#000; --label-2:rgba(60,60,67,.6); --label-3:rgba(60,60,67,.3);
+    --separator:rgba(60,60,67,.29); --fill:rgba(120,120,128,.16);
+    --blue:#007AFF; --green:#34C759; --red:#FF3B30; --orange:#FF9500; --gray:#8E8E93;
+    --glass:rgba(249,249,249,.72); --glass-border:rgba(0,0,0,.08);
+    --shadow:0 4px 24px rgba(0,0,0,.06);
+    --spring:cubic-bezier(.34,1.4,.4,1);
+  }
+  html[data-mode="dark"]{
+    --bg:#000; --bg-grouped:#000; --bg-card:#1C1C1E; --bg-tertiary:#2C2C2E;
+    --label:#fff; --label-2:rgba(235,235,245,.6); --label-3:rgba(235,235,245,.3);
+    --separator:rgba(84,84,88,.6); --fill:rgba(120,120,128,.32);
+    --blue:#0A84FF; --green:#30D158; --red:#FF453A; --orange:#FF9F0A;
+    --glass:rgba(28,28,30,.72); --glass-border:rgba(255,255,255,.12);
+    --shadow:0 4px 24px rgba(0,0,0,.4);
+  }
+  /* 四季 accent 层：只换 accent，不动语义色与状态色 */
+  html[data-season="spring"]{ --accent:#2FA84F; --accent-2:#FF8FAB; --accent-soft:rgba(47,168,79,.12); }
+  html[data-season="summer"]{ --accent:#0A84FF; --accent-2:#FFCC00; --accent-soft:rgba(10,132,255,.12); }
+  html[data-season="autumn"]{ --accent:#E4572E; --accent-2:#FF9500; --accent-soft:rgba(228,87,46,.12); }
+  html[data-season="winter"]{ --accent:#2E9BD6; --accent-2:#5AC8FA; --accent-soft:rgba(90,200,250,.16); }
+  html[data-mode="dark"][data-season="spring"]{ --accent:#30D158; }
+  html[data-mode="dark"][data-season="autumn"]{ --accent:#FF7A45; }
+  html[data-mode="dark"][data-season="winter"]{ --accent:#64D2FF; }
+
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Noto Sans SC",Roboto,sans-serif;
+    background:radial-gradient(1000px 600px at 20% 0%,#dbeafe,transparent),radial-gradient(900px 600px at 90% 100%,#ffe4e6,transparent),#e8e8ee;
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px 12px;color:#1c1c1e;
+  }
+  .caption{font-size:13px;color:#3c3c43;opacity:.75;text-align:center;line-height:1.6}
+  .caption b{font-size:15px;opacity:1}
+
+  /* ===== 手机框 ===== */
+  .phone{
+    width:393px;max-width:96vw;height:800px;max-height:92vh;background:var(--bg-grouped);
+    border-radius:54px;border:11px solid #1c1c1e;box-shadow:0 30px 80px rgba(0,0,0,.35);
+    position:relative;overflow:hidden;display:flex;flex-direction:column;color:var(--label);
+    transition:background .35s;
+  }
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:112px;height:30px;background:#000;border-radius:20px;z-index:60}
+  .statusbar{height:52px;flex:none;display:flex;align-items:flex-end;justify-content:space-between;padding:0 30px 4px;font-size:15px;font-weight:600;z-index:5}
+  .statusbar .icons{display:flex;gap:6px;align-items:center}
+  .statusbar svg{display:block}
+
+  /* ===== 页面 ===== */
+  .pages{flex:1;overflow:hidden;position:relative}
+  .page{position:absolute;inset:0;overflow-y:auto;padding:6px 16px 118px;scrollbar-width:none;
+        opacity:0;pointer-events:none;transform:translateY(10px);transition:opacity .3s,transform .45s var(--spring)}
+  .page::-webkit-scrollbar{display:none}
+  .page.active{opacity:1;pointer-events:auto;transform:none}
+  .navrow{display:flex;align-items:center;justify-content:space-between;min-height:44px}
+  .navbtn{width:44px;height:44px;border:none;background:none;cursor:pointer;display:grid;place-items:center;color:var(--accent)}
+  .navbtn .disc{width:36px;height:36px;border-radius:50%;background:var(--glass);border:.5px solid var(--glass-border);
+    backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);display:grid;place-items:center;box-shadow:var(--shadow)}
+  .navbtn:active{opacity:.5}
+  h1.large{font-size:34px;line-height:41px;font-weight:700;letter-spacing:.37px;margin:2px 0 4px}
+  .subtitle{font-size:15px;color:var(--label-2);margin-bottom:18px}
+  h2.section{font-size:13px;font-weight:400;color:var(--label-2);text-transform:uppercase;letter-spacing:.4px;margin:24px 4px 8px}
+  .footnote{font-size:13px;line-height:18px;color:var(--label-2);margin:8px 4px 0}
+
+  /* ===== 分组卡片 / 列表 ===== */
+  .group{background:var(--bg-card);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);transition:background .35s}
+  .row{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 16px;position:relative;cursor:pointer;border:none;background:none;width:100%;text-align:left;color:var(--label);font:inherit}
+  .row:active{background:var(--fill)}
+  .row + .row::before{content:"";position:absolute;top:0;left:60px;right:0;height:.5px;background:var(--separator)}
+  .row .grow{flex:1;min-width:0}
+  .row .title{font-size:17px;line-height:22px}
+  .row .sub{font-size:13px;line-height:18px;color:var(--label-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .value{font-size:17px;color:var(--label-2)}
+  .chev{color:var(--label-3);flex:none}
+  .appicon{width:34px;height:34px;border-radius:8px;flex:none;display:grid;place-items:center;color:#fff;font-size:15px;font-weight:700}
+
+  /* ===== Hero（四季） ===== */
+  .hero{border-radius:20px;padding:20px;color:#fff;position:relative;overflow:hidden;box-shadow:var(--shadow);
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));transition:background .5s}
+  .hero::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.08)}
+  .hero > *{position:relative;z-index:1}
+  .hero .season-name{font-size:13px;font-weight:600;letter-spacing:1px;opacity:.92}
+  .hero h2{font-size:26px;line-height:32px;font-weight:700;margin:4px 0 6px}
+  .hero p{font-size:15px;line-height:20px;opacity:.94}
+  .hero .winmark{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:44px;height:44px;position:absolute;right:20px;top:20px;transform:perspective(120px) rotateY(-18deg)}
+  .hero .winmark i{background:rgba(255,255,255,.92);border-radius:3px}
+
+  /* ===== 徽章 / 按钮 / 进度 ===== */
+  .badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
+  .badge i{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .badge.green{background:rgba(52,199,89,.14);color:var(--green)}
+  .badge.gray{background:var(--fill);color:var(--label-2)}
+  .badge.orange{background:rgba(255,149,0,.15);color:var(--orange)}
+  .badge.accent{background:var(--accent-soft);color:var(--accent)}
+  .btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:50px;padding:0 20px;border:none;border-radius:14px;
+    font:inherit;font-size:17px;font-weight:600;cursor:pointer;transition:opacity .15s,background .35s}
+  .btn:active{opacity:.75}
+  .btn.filled{background:var(--accent);color:#fff;width:100%}
+  .btn.tinted{background:var(--accent-soft);color:var(--accent)}
+  .btn.small{min-height:36px;font-size:15px;border-radius:10px;padding:0 16px}
+  .progress{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}
+  .progress i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .6s var(--spring)}
+
+  /* ===== 虚拟机卡 ===== */
+  .vm{background:var(--bg-card);border-radius:16px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px;transition:background .35s}
+  .vm-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .vm-thumb{width:52px;height:52px;border-radius:12px;flex:none;display:grid;place-items:center;color:#fff;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2))}
+  .vm-thumb .winmark{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:24px;height:24px;transform:perspective(80px) rotateY(-18deg)}
+  .vm-thumb .winmark i{background:#fff;border-radius:2px}
+  .vm h3{font-size:20px;line-height:25px;font-weight:600}
+  .vm .meta{font-size:13px;color:var(--label-2);line-height:18px}
+  .vm .stats{display:flex;gap:16px;font-size:13px;color:var(--label-2);margin:10px 0 14px;font-variant-numeric:tabular-nums}
+  .vm .stats b{color:var(--label);font-weight:600}
+
+  /* ===== 搜索 / 分段 / 开关 ===== */
+  .segmented{display:flex;background:var(--fill);border-radius:10px;padding:2px;position:relative}
+  .segmented button{flex:1;min-height:40px;border:none;background:none;font:inherit;font-size:15px;font-weight:500;color:var(--label);
+    border-radius:8px;cursor:pointer;position:relative;z-index:1;transition:color .2s}
+  .segmented button.on{font-weight:600}
+  .segmented .thumb{position:absolute;top:2px;bottom:2px;border-radius:8px;background:var(--bg-card);box-shadow:0 2px 8px rgba(0,0,0,.14);
+    transition:left .45s var(--spring),width .45s var(--spring)}
+  html[data-mode="dark"] .segmented .thumb{background:#636366}
+  .switch{width:51px;height:31px;border-radius:999px;background:var(--fill);border:none;cursor:pointer;position:relative;flex:none;transition:background .3s}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;
+    box-shadow:0 2px 6px rgba(0,0,0,.25);transition:left .35s var(--spring)}
+  .switch.on{background:var(--accent)}
+  .switch.on::after{left:22px}
+
+  /* ===== 毛玻璃 TabBar ===== */
+  .tabbar{position:absolute;left:16px;right:16px;bottom:22px;z-index:50;display:flex;padding:8px 6px;border-radius:999px;
+    background:var(--glass);border:.5px solid var(--glass-border);
+    backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+    box-shadow:0 10px 36px rgba(0,0,0,.16)}
+  .tab{flex:1;min-height:52px;border:none;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    color:var(--gray);font:inherit;font-size:10px;border-radius:999px;transition:color .25s,background .25s}
+  .tab svg{width:26px;height:26px}
+  .tab.on{color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .tab:active{opacity:.6}
+  .homebar{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--label);opacity:.85;z-index:55}
+
+  /* ===== Toast ===== */
+  .toast{position:absolute;top:64px;left:50%;transform:translate(-50%,-16px);z-index:70;padding:10px 18px;border-radius:999px;
+    background:var(--glass);border:.5px solid var(--glass-border);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);
+    font-size:15px;font-weight:500;box-shadow:0 8px 28px rgba(0,0,0,.18);opacity:0;pointer-events:none;transition:all .45s var(--spring);white-space:nowrap}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  /* Windows 桌面演示态：输入钮只在此画面显示，首页/设置不显示 */
+  .desktop{position:absolute;inset:0;z-index:58;display:none;flex-direction:column;color:#fff;
+    background:linear-gradient(160deg,var(--accent),var(--accent-2) 130%)}
+  .desktop.open{display:flex}
+  .desktop .desk-icons{display:grid;grid-template-columns:repeat(4,64px);gap:18px 10px;padding:74px 20px 0}
+  .desktop .desk-icon{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;text-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .desktop .desk-icon i{width:42px;height:42px;border-radius:10px;background:rgba(255,255,255,.88);display:grid;place-items:center;
+    font-style:normal;font-size:17px;font-weight:700;color:var(--accent);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+  .desktop .desk-hint{margin:auto 28px 118px;text-align:center;font-size:14px;line-height:21px;opacity:.95;text-shadow:0 1px 5px rgba(0,0,0,.35)}
+  .desktop .taskbar{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;gap:14px;padding:0 18px;
+    background:rgba(20,24,32,.55);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%)}
+  .desktop .taskbar .start{display:grid;grid-template-columns:1fr 1fr;gap:2px;width:24px;height:24px;transform:perspective(80px) rotateY(-16deg)}
+  .desktop .taskbar .start i{background:#fff;border-radius:2px}
+  .desktop .taskbar .tclock{margin-left:auto;font-size:13px;font-variant-numeric:tabular-nums}
+  /* 输入控制悬浮钮：触摸/鼠标切换、键盘、外接键鼠状态（下载/刷机中隐藏「回首页」，输入项保留） */
+  .fab{position:absolute;right:18px;bottom:72px;z-index:65;width:52px;height:52px;border-radius:50%;border:.5px solid var(--glass-border);
+    background:var(--glass);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);
+    color:var(--accent);cursor:pointer;box-shadow:0 8px 28px rgba(0,0,0,.18);display:grid;place-items:center}
+  .fab:active{opacity:.65}
+  .fab svg{width:27px;height:27px}
+  .fabmenu{position:absolute;right:18px;bottom:134px;z-index:65;width:252px;color:var(--label);max-width:calc(100% - 36px);border-radius:18px;padding:12px;
+    background:var(--glass);border:.5px solid var(--glass-border);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+    box-shadow:0 12px 36px rgba(0,0,0,.2);display:none}
+  .fabmenu.open{display:block}
+  .fabmenu h3{font-size:13px;font-weight:600;color:var(--label-2);letter-spacing:.4px;margin:2px 4px 8px}
+  .fabmenu .seg2{display:flex;background:var(--fill);border-radius:10px;padding:2px;gap:2px}
+  .fabmenu .seg2 button{flex:1;min-height:44px;border:none;background:none;font:inherit;font-size:15px;font-weight:500;
+    color:var(--label);border-radius:8px;cursor:pointer}
+  .fabmenu .seg2 button.on{background:var(--bg-card);font-weight:700;color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.14)}
+  html[data-mode="dark"] .fabmenu .seg2 button.on{background:#636366}
+  .fabmenu .kb-btn{display:flex;width:100%;min-height:48px;align-items:center;justify-content:center;gap:8px;margin-top:10px;
+    border:none;border-radius:12px;background:var(--accent);color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
+  .fabmenu .kb-btn:active{opacity:.75}
+  .fabmenu .ext{margin-top:12px;padding-top:10px;border-top:.5px solid var(--separator)}
+  .fabmenu .ext-row{display:flex;align-items:center;gap:8px;min-height:32px;font-size:14px;color:var(--label)}
+  .fabmenu .ext-row .grow{flex:1}
+  .fabmenu .hint{font-size:12px;line-height:17px;color:var(--label-2);margin:4px 4px 0}
+  .fabmenu .foot{display:flex;gap:4px;margin-top:10px;padding-top:8px;border-top:.5px solid var(--separator)}
+  .fabmenu .foot button{flex:1;min-height:40px;border:none;background:none;font:inherit;font-size:14px;color:var(--accent);
+    border-radius:9px;cursor:pointer}
+  .fabmenu .foot button:active{background:var(--fill)}
+  /* 原型键盘演示面板（真机呼出系统键盘/自绘键盘，待接入） */
+  .keyboard{position:absolute;left:10px;right:10px;bottom:64px;z-index:64;color:var(--label);border-radius:18px;padding:10px;
+    background:var(--glass);border:.5px solid var(--glass-border);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+    box-shadow:0 12px 36px rgba(0,0,0,.2);display:none}
+  .keyboard.open{display:block}
+  .keyboard .krow{display:flex;gap:5px;margin-bottom:5px}
+  .keyboard .krow:last-child{margin-bottom:0}
+  .keyboard .key{flex:1;min-height:42px;border:none;border-radius:8px;background:var(--bg-card);color:var(--label);
+    font:inherit;font-size:15px;box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:pointer}
+  .keyboard .key:active{background:var(--fill)}
+  .keyboard .key.wide{flex:3.2}
+  .gesture-list{padding:6px 16px 12px}
+  .gesture-list p{font-size:14px;line-height:21px;color:var(--label-2);padding:5px 0}
+  .gesture-list b{color:var(--label);font-weight:600}
+  @media (prefers-reduced-motion:reduce){*{transition-duration:.15s!important}}
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+  <div class="island"></div>
+  <div class="statusbar">
+    <span id="clock">15:15</span>
+    <span class="icons" aria-hidden="true">
+      <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1" opacity=".35"/></svg>
+      <svg width="25" height="12" viewBox="0 0 27 12"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="2" fill="currentColor"/><path d="M25 4v4a2.2 2.2 0 0 0 0-4z" fill="currentColor" opacity=".5"/></svg>
+    </span>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <div class="pages">
+    <!-- ============ 首页 ============ -->
+    <section class="page active" data-page="home">
+      <div class="navrow">
+        <span></span>
+        <button class="navbtn" id="modeBtn" aria-label="切换深浅模式"><span class="disc" id="modeIcon"></span></button>
+      </div>
+      <h1 class="large">栖境Win</h1>
+      <p class="subtitle">在安卓里，栖一间 Windows 的境。</p>
+
+      <div class="hero">
+        <div class="winmark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="season-name" id="heroSeason">冬季主题 · 雪花冰晶</div>
+        <h2 id="heroTitle">冬日冰蓝，桌面已就绪</h2>
+        <p id="heroDesc">图标与主题随季节自动更换，状态色永不随季节变。</p>
+      </div>
+
+      <h2 class="section">我的虚拟机</h2>
+      <div class="vm">
+        <div class="vm-head">
+          <div class="vm-thumb"><span class="winmark"><i></i><i></i><i></i><i></i></span></div>
+          <div style="flex:1;min-width:0">
+            <h3>Windows 11 ARM64</h3>
+            <div class="meta">真虚拟机档 · 免 Root 优先</div>
+          </div>
+          <span class="badge green" id="vmBadge"><i></i>运行中</span>
+        </div>
+        <div class="progress"><i id="vmBar" style="width:62%"></i></div>
+        <div class="stats"><span>内存 <b>4.9 / 8 GB</b></span><span>磁盘 <b>38 / 64 GB</b></span><span>CPU <b>62%</b></span></div>
+        <button class="btn filled" id="vmBtn">进入桌面</button>
+      </div>
+
+      <div class="vm">
+        <div class="vm-head">
+          <div class="vm-thumb" style="background:linear-gradient(135deg,#5856D6,#5AC8FA)"><span class="winmark"><i></i><i></i><i></i><i></i></span></div>
+          <div style="flex:1;min-width:0">
+            <h3>Windows 10 x64</h3>
+            <div class="meta">实验档 · 不作卖点</div>
+          </div>
+          <span class="badge orange"><i></i>实验</span>
+        </div>
+        <div class="stats"><span>内存 <b>6 GB</b></span><span>磁盘 <b>52 GB</b></span><span>上次运行 <b>昨天</b></span></div>
+        <button class="btn tinted" data-toast="原型演示：启动流程待真机接入">启动虚拟机</button>
+      </div>
+
+      <button class="btn tinted" data-toast="原型演示：新建虚拟机向导待真机接入">＋ 新建虚拟机</button>
+      <h2 class="section">设备体检</h2>
+      <div class="group">
+        <div class="row" style="cursor:default;opacity:.45" aria-disabled="true">
+          <span class="appicon" style="background:#8E8E93">体</span>
+          <span class="grow"><span class="title">Root 硬件虚拟化档</span><br><span class="sub">体检不通过：未检测到虚拟化接口，已置灰</span></span>
+          <span class="badge gray">不可用</span>
+        </div>
+      </div>
+      <p class="footnote">镜像从微软官方拉取，不打包进 APK。需要的软件与工具进入 Windows 后用浏览器自行下载安装；底层驱动 / USB / COM 支持照常提供，不在外壳里设入口。未实测能力如实标注，不承诺「所有 exe 都能跑」。</p>
+    </section>
+
+    <!-- ============ 设置 ============ -->
+    <section class="page" data-page="settings">
+      <div class="navrow"><span></span><span></span></div>
+      <h1 class="large">设置</h1>
+      <p class="subtitle">外观随四季，心境随栖境。</p>
+
+      <h2 class="section">外观 · 四季主题</h2>
+      <div class="segmented" id="seasonSeg" role="tablist" aria-label="四季主题">
+        <span class="thumb"></span>
+        <button data-season="spring">春</button>
+        <button data-season="summer">夏</button>
+        <button data-season="autumn">秋</button>
+        <button data-season="winter" class="on">冬</button>
+      </div>
+      <div class="group" style="margin-top:14px">
+        <div class="row" style="cursor:default">
+          <span class="grow"><span class="title">自动换季</span><br><span class="sub">按月份切换图标与主题，冷启动生效</span></span>
+          <button class="switch on" id="autoSeason" aria-label="自动换季开关"></button>
+        </div>
+        <div class="row" style="cursor:default">
+          <span class="grow"><span class="title">深色模式</span><br><span class="sub">关闭为浅色；真机默认跟随系统</span></span>
+          <button class="switch" id="darkSwitch" aria-label="深色模式开关"></button>
+        </div>
+      </div>
+
+      <h2 class="section">输入 · 触摸与键鼠</h2>
+      <div class="segmented" id="inputSeg" role="tablist" aria-label="默认输入模式">
+        <span class="thumb"></span>
+        <button data-input="touch" class="on">触摸模式</button>
+        <button data-input="mouse">鼠标模式</button>
+      </div>
+      <p class="footnote" id="inputModeDesc">默认触摸模式：直接点按 Windows 界面。桌面右下角输入钮可随时切换、呼出键盘。</p>
+      <div class="group" style="margin-top:14px">
+        <div class="row" style="cursor:default"><span class="appicon" style="background:#007AFF">U</span><span class="grow"><span class="title">USB 键盘鼠标</span><br><span class="sub">OTG 转接头直插，插上自动识别</span></span><span class="badge gray">未连接</span></div>
+        <div class="row" style="cursor:default"><span class="appicon" style="background:#5856D6">蓝</span><span class="grow"><span class="title">蓝牙键盘鼠标</span><br><span class="sub">先在安卓系统蓝牙里配对，再进 Windows</span></span><span class="badge gray">未连接</span></div>
+        <div class="row" style="cursor:default"><span class="appicon" style="background:#34C759">Wi</span><span class="grow"><span class="title">WiFi 键盘鼠标</span><br><span class="sub">同一局域网的无线键鼠/遥控 App 接入</span></span><span class="badge gray">未连接</span></div>
+      </div>
+      <p class="footnote">外接键鼠状态为原型演示（未真机验证）；真机接入后已连接设备在此与输入菜单里实时显示名称。</p>
+      <h2 class="section">触摸手势（设计规格）</h2>
+      <div class="group gesture-list">
+        <p><b>单指点按</b> 左键单击；<b>单指拖动</b> 移动光标/拖拽（鼠标模式）或直接滚动（触摸模式）</p>
+        <p><b>双指滑动</b> 滚轮滚动；<b>双指捏合</b> 缩放（应用支持时）</p>
+        <p><b>长按</b> 右键菜单；<b>双击</b> 双击打开；<b>三指点按</b> 呼出键盘</p>
+      </div>
+      <p class="footnote">手势按 Windows 触摸惯例设计，未真机验证；真机以实测手感为准微调。</p>
+
+      <h2 class="section">系统</h2>
+      <div class="group">
+        <button class="row" data-toast="原型演示：镜像管理待真机接入"><span class="appicon" style="background:#5AC8FA">镜</span><span class="grow"><span class="title">镜像与存储</span><br><span class="sub">官方镜像 · 本地导入</span></span><span class="chev">›</span></button>
+        <button class="row" data-toast="原型演示：诊断包导出待真机接入"><span class="appicon" style="background:#5856D6">诊</span><span class="grow"><span class="title">诊断包</span><br><span class="sub">导出脱敏日志，方便排查</span></span><span class="chev">›</span></button>
+        <button class="row" data-toast="原型演示：一键反馈待真机接入"><span class="appicon" style="background:#FF2D55">反</span><span class="grow"><span class="title">一键反馈</span><br><span class="sub">自动收集 · 脱敏预览 · 你确认才发送</span></span><span class="chev">›</span></button>
+      </div>
+
+      <h2 class="section">关于</h2>
+      <div class="group">
+        <div class="row" style="cursor:default"><span class="grow"><span class="title">栖境Win</span></span><span class="value">原型 v0.1</span></div>
+        <div class="row" style="cursor:default"><span class="grow"><span class="title">包名</span></span><span class="value" style="font-size:14px">com.lyjandroid.windows</span></div>
+        <div class="row" style="cursor:default"><span class="grow"><span class="title">开源协议</span></span><span class="value">GPL-3.0-or-later + DCO</span></div>
+      </div>
+      <p class="footnote">本原型为设计验证件，未真机验证；真机按 docs/UI-DESIGN.md 用 Compose 重写。</p>
+    </section>
+  </div>
+
+  <!-- Windows 桌面演示态：首页/设置不显示输入钮，进桌面后右下角才出现 -->
+  <div class="desktop" id="desktop" aria-label="Windows 桌面演示画面">
+    <div class="desk-icons" aria-hidden="true">
+      <span class="desk-icon"><i>文</i>文件</span>
+      <span class="desk-icon"><i>览</i>浏览器</span>
+      <span class="desk-icon"><i>软</i>软件</span>
+      <span class="desk-icon"><i>设</i>系统设置</span>
+    </div>
+    <p class="desk-hint">Windows 桌面演示画面（原型）<br>点右下角输入钮：切触摸/鼠标、呼出键盘、看外接键鼠<br>需要的软件在桌面浏览器里自行下载安装</p>
+    <div class="taskbar" aria-hidden="true">
+      <span class="start"><i></i><i></i><i></i><i></i></span>
+      <span style="font-size:13px;opacity:.92">Windows</span>
+      <span class="tclock" id="deskClock">15:15</span>
+    </div>
+  <!-- 输入控制悬浮钮：仅桌面画面显示；触摸/鼠标切换、呼出键盘、外接键鼠状态；下载/刷机中隐藏「回首页」防误触，输入项保留 -->
+  <div class="keyboard" id="keyboard" aria-label="原型键盘演示">
+    <div class="krow"><button class="key">Q</button><button class="key">W</button><button class="key">E</button><button class="key">R</button><button class="key">T</button><button class="key">Y</button><button class="key">U</button><button class="key">I</button><button class="key">O</button><button class="key">P</button></div>
+    <div class="krow"><button class="key">A</button><button class="key">S</button><button class="key">D</button><button class="key">F</button><button class="key">G</button><button class="key">H</button><button class="key">J</button><button class="key">K</button><button class="key">L</button></div>
+    <div class="krow"><button class="key">Z</button><button class="key">X</button><button class="key">C</button><button class="key">V</button><button class="key">B</button><button class="key">N</button><button class="key">M</button><button class="key">⌫</button></div>
+    <div class="krow"><button class="key wide">空格</button><button class="key">回车</button></div>
+  </div>
+  <div class="fabmenu" id="fabMenu" role="menu" aria-label="输入控制菜单">
+    <h3>输入模式</h3>
+    <div class="seg2" id="fabInputSeg">
+      <button data-input="touch" class="on">触摸</button>
+      <button data-input="mouse">鼠标</button>
+    </div>
+    <button class="kb-btn" id="kbBtn" aria-expanded="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9.5 14h5"/></svg>
+      <span id="kbBtnText">呼出键盘</span>
+    </button>
+    <div class="ext">
+      <h3>外接键盘鼠标</h3>
+      <div class="ext-row"><span class="grow">USB（OTG）</span><span class="badge gray">未连接</span></div>
+      <div class="ext-row"><span class="grow">蓝牙</span><span class="badge gray">未连接</span></div>
+      <div class="ext-row"><span class="grow">WiFi</span><span class="badge gray">未连接</span></div>
+      <p class="hint">连接方式：USB 用 OTG 转接头直插；蓝牙先在安卓系统里配对；WiFi 键鼠与手机连同一局域网。连上后这里显示设备名（原型演示，未真机验证）。</p>
+    </div>
+    <div class="foot">
+      <button id="fabHome">回首页</button>
+      <button id="fabSettings">设置</button>
+    </div>
+    <p class="hint">下载 / 刷机进行中隐藏「回首页」，防误触中断；输入切换与键盘保留。</p>
+  </div>
+  <button class="fab" id="fabBtn" aria-label="输入控制：切换触摸鼠标、呼出键盘" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="13" height="10" rx="2.5"/><path d="M5.5 10.5h.01M9 10.5h.01M12.5 10.5h.01M6.5 14h5"/><path d="M18.5 3.5c1.7 1.2 2.5 3 2.5 5.2 0 3-1.6 5.3-3.6 5.3S14 11.7 14 8.7c0-1.2.3-2.3.9-3.2"/></svg>
+  </button>
+  </div>
+
+  <!-- ============ 毛玻璃 TabBar（2 Tab：首页 / 设置） ============ -->
+  <nav class="tabbar" aria-label="主导航">
+    <button class="tab on" data-tab="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>首页
+    </button>
+    <button class="tab" data-tab="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>设置
+    </button>
+  </nav>
+  <div class="homebar"></div>
+</div>
+
+<p class="caption"><b>栖境Win UI 原型</b> · Apple HIG（Clarity / Deference / Depth）<br>只留首页与设置 · 进桌面后右下角输入钮切触摸/鼠标、呼出键盘 · 首页/设置无悬浮钮</p>
+
+<script>
+(function(){
+  "use strict";
+  var root=document.documentElement, toast=document.getElementById("toast"), toastTimer=null;
+  function showToast(msg){
+    toast.textContent=msg; toast.classList.add("show");
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){toast.classList.remove("show")},2200);
+  }
+  /* 时钟 */
+  function tick(){var d=new Date();var t=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    document.getElementById("clock").textContent=t;
+    var dc=document.getElementById("deskClock"); if(dc) dc.textContent=t;}
+  tick(); setInterval(tick,30000);
+
+  /* Tab 切换 */
+  var tabs=document.querySelectorAll(".tab"), pages=document.querySelectorAll(".page");
+  tabs.forEach(function(tab){ tab.addEventListener("click",function(){
+    tabs.forEach(function(t){t.classList.toggle("on",t===tab)});
+    pages.forEach(function(p){p.classList.toggle("active",p.dataset.page===tab.dataset.tab)});
+  });});
+
+  /* 占位操作统一提示（不假装已接通） */
+  document.querySelectorAll("[data-toast]").forEach(function(el){
+    el.addEventListener("click",function(){showToast(el.dataset.toast)});
+  });
+
+  /* 虚拟机启停演示 */
+  var running=true, vmBtn=document.getElementById("vmBtn"), vmBadge=document.getElementById("vmBadge"), vmBar=document.getElementById("vmBar");
+  vmBtn.addEventListener("click",function(){
+    if(running){ document.getElementById("desktop").classList.add("open");
+      showToast("已进入 Windows 桌面（原型演示）"); return; }
+    running=true; vmBtn.textContent="进入桌面";
+    vmBadge.className="badge green"; vmBadge.innerHTML="<i></i>运行中"; vmBar.style.width="62%";
+    showToast("虚拟机已启动（原型演示）");
+  });
+  vmBadge.addEventListener("click",function(){
+    running=!running;
+    vmBadge.className="badge "+(running?"green":"gray");
+    vmBadge.innerHTML="<i></i>"+(running?"运行中":"已停止");
+    vmBtn.textContent=running?"进入桌面":"启动虚拟机";
+    vmBar.style.width=running?"62%":"0%";
+  });
+
+  /* 四季主题 */
+  var seasons={
+    spring:{name:"春季主题 · 樱花嫩芽",title:"春日嫩绿，桌面已就绪",desc:"樱粉点缀嫩绿，图标与主题随季节自动更换。"},
+    summer:{name:"夏季主题 · 太阳海浪",title:"夏日海蓝，桌面已就绪",desc:"商店与仓库固定夏季主图，清爽海蓝配太阳黄。"},
+    autumn:{name:"秋季主题 · 枫叶暖橙",title:"秋日枫红，桌面已就绪",desc:"枫红暖橙，状态色永不随季节变。"},
+    winter:{name:"冬季主题 · 雪花冰晶",title:"冬日冰蓝，桌面已就绪",desc:"图标与主题随季节自动更换，状态色永不随季节变。"}
+  };
+  var seg=document.getElementById("seasonSeg"), thumb=seg.querySelector(".thumb"), segBtns=seg.querySelectorAll("button");
+  function moveThumb(btn){ thumb.style.left=btn.offsetLeft+"px"; thumb.style.width=btn.offsetWidth+"px"; }
+  function setSeason(key,announce){
+    root.dataset.season=key;
+    segBtns.forEach(function(b){var on=b.dataset.season===key;b.classList.toggle("on",on);if(on)moveThumb(b);});
+    document.getElementById("heroSeason").textContent=seasons[key].name;
+    document.getElementById("heroTitle").textContent=seasons[key].title;
+    document.getElementById("heroDesc").textContent=seasons[key].desc;
+    if(announce) showToast("已切换到"+seasons[key].name.split(" · ")[0]+"（原型演示）");
+  }
+  segBtns.forEach(function(b){b.addEventListener("click",function(){setSeason(b.dataset.season,true)})});
+  /* 按月份自动选季（3-5春 6-8夏 9-11秋 12-2冬，与 icon_switcher.py 一致） */
+  var m=new Date().getMonth()+1;
+  setSeason(m>=3&&m<=5?"spring":m>=6&&m<=8?"summer":m>=9&&m<=11?"autumn":"winter",false);
+  window.addEventListener("resize",function(){moveThumb(seg.querySelector("button.on"))});
+
+  /* 深浅模式 */
+  var moon='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z"/></svg>';
+  var sun='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>';
+  var modeIcon=document.getElementById("modeIcon"), darkSwitch=document.getElementById("darkSwitch");
+  function setMode(mode){
+    root.dataset.mode=mode;
+    modeIcon.innerHTML=mode==="dark"?sun:moon;
+    darkSwitch.classList.toggle("on",mode==="dark");
+  }
+  setMode(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+  document.getElementById("modeBtn").addEventListener("click",function(){
+    var next=root.dataset.mode==="dark"?"light":"dark"; setMode(next);
+    showToast(next==="dark"?"已切换深色模式":"已切换浅色模式");
+  });
+  darkSwitch.addEventListener("click",function(){setMode(root.dataset.mode==="dark"?"light":"dark")});
+
+  /* 输入控制悬浮钮：触摸/鼠标切换（与设置同步）、呼出键盘、外接状态；
+     下载/刷机中隐藏「回首页」由真机状态驱动，原型只写明规则 */
+  var fabMenu=document.getElementById("fabMenu"), fabBtn=document.getElementById("fabBtn");
+  var keyboard=document.getElementById("keyboard"), kbBtn=document.getElementById("kbBtn"), kbBtnText=document.getElementById("kbBtnText");
+  var inputMode="touch";
+  var inputSeg=document.getElementById("inputSeg"), inputThumb=inputSeg.querySelector(".thumb"),
+      inputSegBtns=inputSeg.querySelectorAll("button"), fabInputBtns=document.querySelectorAll("#fabInputSeg button");
+  function moveInputThumb(btn){ inputThumb.style.left=btn.offsetLeft+"px"; inputThumb.style.width=btn.offsetWidth+"px"; }
+  function setInputMode(mode,announce){
+    inputMode=mode;
+    inputSegBtns.forEach(function(b){var on=b.dataset.input===mode;b.classList.toggle("on",on);if(on)moveInputThumb(b);});
+    fabInputBtns.forEach(function(b){b.classList.toggle("on",b.dataset.input===mode);});
+    document.getElementById("inputModeDesc").textContent=mode==="touch"
+      ?"默认触摸模式：直接点按 Windows 界面。桌面右下角输入钮可随时切换、呼出键盘。"
+      :"默认鼠标模式：单指拖动移动光标，点按为左键，长按为右键。桌面右下角输入钮可随时切换、呼出键盘。";
+    if(announce) showToast(mode==="touch"?"已切换触摸模式（原型演示）":"已切换鼠标模式（原型演示）");
+  }
+  inputSegBtns.forEach(function(b){b.addEventListener("click",function(){setInputMode(b.dataset.input,true)})});
+  fabInputBtns.forEach(function(b){b.addEventListener("click",function(){setInputMode(b.dataset.input,true)})});
+  setInputMode("touch",false);
+  window.addEventListener("resize",function(){moveInputThumb(inputSeg.querySelector("button.on"))});
+  fabBtn.addEventListener("click",function(){
+    var open=fabMenu.classList.toggle("open");
+    fabBtn.setAttribute("aria-expanded",open?"true":"false");
+  });
+  function setKeyboard(open){
+    keyboard.classList.toggle("open",open);
+    kbBtn.setAttribute("aria-expanded",open?"true":"false");
+    kbBtnText.textContent=open?"收起键盘":"呼出键盘";
+  }
+  kbBtn.addEventListener("click",function(){
+    var open=!keyboard.classList.contains("open");
+    setKeyboard(open);
+    showToast(open?"键盘已呼出（原型演示）":"键盘已收起");
+  });
+  keyboard.querySelectorAll(".key").forEach(function(k){
+    k.addEventListener("click",function(){showToast("原型键盘："+k.textContent+"（未接 Windows）")});
+  });
+  function gotoTab(name){
+    document.getElementById("desktop").classList.remove("open");
+    setKeyboard(false);
+    tabs.forEach(function(t){t.classList.toggle("on",t.dataset.tab===name)});
+    pages.forEach(function(p){p.classList.toggle("active",p.dataset.page===name)});
+    fabMenu.classList.remove("open"); fabBtn.setAttribute("aria-expanded","false");
+    if(name==="settings") moveInputThumb(inputSeg.querySelector("button.on"));
+  }
+  document.getElementById("fabHome").addEventListener("click",function(){gotoTab("home")});
+  document.getElementById("fabSettings").addEventListener("click",function(){gotoTab("settings")});
+  tabs.forEach(function(tab){tab.addEventListener("click",function(){
+    fabMenu.classList.remove("open"); fabBtn.setAttribute("aria-expanded","false");
+    if(tab.dataset.tab==="settings") moveInputThumb(inputSeg.querySelector("button.on"));
+  });});
+
+  /* 自动换季开关 */
+  var auto=document.getElementById("autoSeason");
+  auto.addEventListener("click",function(){
+    auto.classList.toggle("on");
+    showToast(auto.classList.contains("on")?"自动换季已开（冷启动生效）":"自动换季已关，手动选择优先");
+  });
+})();
+</script>
+</body>
+</html>
